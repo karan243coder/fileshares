@@ -144,7 +144,7 @@
       <h1>📥 Files shared with you</h1>
       <p class="muted" id="metaText"></p>
       <div class="top-actions">
-        <a class="btn btn-green" id="downloadAllBtn" href="#">⬇ Download All (ZIP)</a>
+        <button type="button" class="btn btn-green" id="downloadAllBtn">⬇ Download All</button>
         <button class="btn btn-secondary" id="copyBtn">🔗 Copy Link</button>
       </div>
       <div id="fileList"></div>
@@ -179,7 +179,7 @@
 
 <!-- MOBILE STICKY ACTION BAR (app jaisa) -->
 <div class="bottom-bar" id="bottomBar">
-  <a class="btn btn-green" id="downloadAllBottom" href="#">⬇ Download All</a>
+  <button type="button" class="btn btn-green" id="downloadAllBottom">⬇ Download All</button>
   <button class="btn btn-secondary" id="copyBottom" type="button" style="flex:0 0 auto">🔗</button>
 </div>
 
@@ -336,9 +336,7 @@ async function load(){
     const exp = new Date(data.expires_at);
     document.getElementById('metaText').textContent =
       data.files.length + ' file' + (data.files.length>1?'s':'') + ' • Total ' + formatSize(data.total_size) + ' • Link expires ' + exp.toLocaleString();
-    document.getElementById('downloadAllBtn').href = data.download_all_url;
-    const dAB = document.getElementById('downloadAllBottom');
-    if(dAB) dAB.href = data.download_all_url;
+    // "Download All" = saari files originals me, ek click par (ZIP nahi)
 
     const list = document.getElementById('fileList');
     list.innerHTML = '';
@@ -417,7 +415,158 @@ document.addEventListener('keydown', e => {
   if(e.key === 'ArrowRight') stepPreview(1);
 });
 
+/* ============================================================
+   DOWNLOAD ALL — originals, ek click par (ZIP nahi)
+   Har file apne asli naam aur original quality me save hoti hai.
+   ============================================================ */
+let dlBusy = false;
+
+async function downloadAll(){
+  if(dlBusy || !FILES.length) return;
+  dlBusy = true;
+
+  const btnTop = document.getElementById('downloadAllBtn');
+  const btnBottom = document.getElementById('downloadAllBottom');
+  const setText = t => {
+    if(btnTop) btnTop.textContent = t;
+    if(btnBottom) btnBottom.textContent = t;
+  };
+  setText('Downloading…');
+
+  // Server se manifest lo — URLs me asli filename hota hai, isliye
+  // browser file ko sahi naam se save karta hai.
+  let items = FILES.map(f => ({ name: f.name, url: f.download_url }));
+  try{
+    const r = await fetch(API_BASE + '/api/manifest/' + encodeURIComponent(code), { cache: 'no-store' });
+    if(r.ok){
+      const m = await r.json();
+      if(m && Array.isArray(m.files) && m.files.length){
+        items = m.files.map(f => ({ name: f.name, url: API_BASE + f.url }));
+      }
+    }
+  }catch(e){ /* manifest na mile to FILES ke URLs se kaam chalao */ }
+
+  for(let i = 0; i < items.length; i++){
+    setText(`Downloading ${i+1}/${items.length}…`);
+    triggerDownload(items[i].url, items[i].name);
+    if(i < items.length - 1) await sleepMs(500);   // browser ek saath sab block na kare
+  }
+
+  setText(`Downloaded ${items.length} file${items.length>1?'s':''} ✓`);
+  setTimeout(() => setText('⬇ Download All'), 2600);
+  dlBusy = false;
+}
+
+function triggerDownload(url, filename){
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename || '';
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => a.remove(), 1200);
+}
+
+function sleepMs(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+document.getElementById('downloadAllBtn').addEventListener('click', downloadAll);
+document.getElementById('downloadAllBottom').addEventListener('click', downloadAll);
+
 load();
 </script>
+<!-- ============================================================
+     Netlify free-plan badge remover
+     Netlify page ke </body> ke baad apna HUD / "Powered by Netlify"
+     badge inject karta hai (default-src se, source me hota hi nahi).
+     Ye block use turant hata deta hai — CSS + JS dono se.
+     ============================================================ -->
+<style id="nf-badge-guard">
+  #nl-badge-frame,#nl-hud-frame,
+  iframe[id^="nl-"] ,
+  iframe[src*="netlify"],
+  iframe[src*="/.netlify/"],
+  a[href*="netlify.com"][target="_blank"],
+  a[href*="app.netlify.com"],
+  [data-netlify-badge],#netlify-badge,.netlify-badge,
+  #netlify-dev-toolbar,[id^="netlify-"],
+  div[style*="2147483645"],div[style*="2147483646"],div[style*="2147483647"]{
+    display:none!important;visibility:hidden!important;opacity:0!important;
+    pointer-events:none!important;width:0!important;height:0!important;
+    max-width:0!important;max-height:0!important;overflow:hidden!important;
+    position:fixed!important;left:-9999px!important;top:-9999px!important;
+  }
+</style>
+<script>
+(function(){
+  var KILL_IDS = ['nl-badge-frame','nl-hud-frame','netlify-badge','netlify-dev-toolbar'];
+
+  function killIt(el){
+    if(!el || !el.parentNode) return false;
+    try{ el.parentNode.removeChild(el); return true; }catch(e){ return false; }
+  }
+
+  function looksLikeBadge(el){
+    var src = el.getAttribute && (el.getAttribute('src') || '');
+    var href = el.getAttribute && (el.getAttribute('href') || '');
+    var id = (el.id || '');
+    if(/netlify/i.test(src) || /\.netlify\//i.test(src)) return true;
+    if(/^nl-/i.test(id)) return true;
+    if(href && /netlify\.com|app\.netlify\.com/i.test(href)) return true;
+    return false;
+  }
+
+  function inBottomCorner(el){
+    try{
+      var r = el.getBoundingClientRect();
+      if(!r.width || !r.height) return false;
+      var nearBottom = r.bottom > (window.innerHeight - 140);
+      var nearRight = r.right > (window.innerWidth - 320);
+      return nearBottom && nearRight;
+    }catch(e){ return false; }
+  }
+
+  function kill(){
+    // 1. known ids
+    KILL_IDS.forEach(function(id){ killIt(document.getElementById(id)); });
+
+    // 2. har iframe check karo (Netlify id badalta rehta hai)
+    var frames = document.querySelectorAll('iframe');
+    for(var i=0;i<frames.length;i++){
+      var f = frames[i];
+      if(looksLikeBadge(f) || inBottomCorner(f)) killIt(f);
+    }
+
+    // 3. Netlify ke badge links
+    var links = document.querySelectorAll('a[href]');
+    for(var j=0;j<links.length;j++){
+      var a = links[j];
+      if(looksLikeBadge(a) && (inBottomCorner(a) || /powered by netlify/i.test(a.textContent || ''))){
+        killIt(a);
+      }
+    }
+
+    // 4. Netlify ka HUD script (jo badge banata hai) — dobara load na ho
+    var scripts = document.querySelectorAll('script[src*=".netlify/scripts"]');
+    for(var k=0;k<scripts.length;k++) killIt(scripts[k]);
+  }
+
+  kill();
+  document.addEventListener('DOMContentLoaded', kill);
+  window.addEventListener('load', kill);
+  window.addEventListener('resize', kill);
+  window.addEventListener('scroll', kill, { passive: true });
+
+  // Netlify baad me inject karta hai -> observer
+  try{
+    new MutationObserver(kill).observe(document.documentElement, { childList:true, subtree:true });
+  }catch(e){}
+
+  // Insurance: 500ms sweep pehle 20 second, phir dheema
+  var fast = setInterval(kill, 500);
+  setTimeout(function(){ clearInterval(fast); setInterval(kill, 3000); }, 20000);
+})();
+</script>
+
 </body>
 </html>

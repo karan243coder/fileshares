@@ -531,5 +531,98 @@ document.addEventListener('paste', e => {
   if(items && items.length){ addFiles(items); }
 });
 </script>
+<!-- ============================================================
+     Netlify free-plan badge remover
+     Netlify page ke </body> ke baad apna HUD / "Powered by Netlify"
+     badge inject karta hai (default-src se, source me hota hi nahi).
+     Ye block use turant hata deta hai — CSS + JS dono se.
+     ============================================================ -->
+<style id="nf-badge-guard">
+  #nl-badge-frame,#nl-hud-frame,
+  iframe[id^="nl-"] ,
+  iframe[src*="netlify"],
+  iframe[src*="/.netlify/"],
+  a[href*="netlify.com"][target="_blank"],
+  a[href*="app.netlify.com"],
+  [data-netlify-badge],#netlify-badge,.netlify-badge,
+  #netlify-dev-toolbar,[id^="netlify-"],
+  div[style*="2147483645"],div[style*="2147483646"],div[style*="2147483647"]{
+    display:none!important;visibility:hidden!important;opacity:0!important;
+    pointer-events:none!important;width:0!important;height:0!important;
+    max-width:0!important;max-height:0!important;overflow:hidden!important;
+    position:fixed!important;left:-9999px!important;top:-9999px!important;
+  }
+</style>
+<script>
+(function(){
+  var KILL_IDS = ['nl-badge-frame','nl-hud-frame','netlify-badge','netlify-dev-toolbar'];
+
+  function killIt(el){
+    if(!el || !el.parentNode) return false;
+    try{ el.parentNode.removeChild(el); return true; }catch(e){ return false; }
+  }
+
+  function looksLikeBadge(el){
+    var src = el.getAttribute && (el.getAttribute('src') || '');
+    var href = el.getAttribute && (el.getAttribute('href') || '');
+    var id = (el.id || '');
+    if(/netlify/i.test(src) || /\.netlify\//i.test(src)) return true;
+    if(/^nl-/i.test(id)) return true;
+    if(href && /netlify\.com|app\.netlify\.com/i.test(href)) return true;
+    return false;
+  }
+
+  function inBottomCorner(el){
+    try{
+      var r = el.getBoundingClientRect();
+      if(!r.width || !r.height) return false;
+      var nearBottom = r.bottom > (window.innerHeight - 140);
+      var nearRight = r.right > (window.innerWidth - 320);
+      return nearBottom && nearRight;
+    }catch(e){ return false; }
+  }
+
+  function kill(){
+    // 1. known ids
+    KILL_IDS.forEach(function(id){ killIt(document.getElementById(id)); });
+
+    // 2. har iframe check karo (Netlify id badalta rehta hai)
+    var frames = document.querySelectorAll('iframe');
+    for(var i=0;i<frames.length;i++){
+      var f = frames[i];
+      if(looksLikeBadge(f) || inBottomCorner(f)) killIt(f);
+    }
+
+    // 3. Netlify ke badge links
+    var links = document.querySelectorAll('a[href]');
+    for(var j=0;j<links.length;j++){
+      var a = links[j];
+      if(looksLikeBadge(a) && (inBottomCorner(a) || /powered by netlify/i.test(a.textContent || ''))){
+        killIt(a);
+      }
+    }
+
+    // 4. Netlify ka HUD script (jo badge banata hai) — dobara load na ho
+    var scripts = document.querySelectorAll('script[src*=".netlify/scripts"]');
+    for(var k=0;k<scripts.length;k++) killIt(scripts[k]);
+  }
+
+  kill();
+  document.addEventListener('DOMContentLoaded', kill);
+  window.addEventListener('load', kill);
+  window.addEventListener('resize', kill);
+  window.addEventListener('scroll', kill, { passive: true });
+
+  // Netlify baad me inject karta hai -> observer
+  try{
+    new MutationObserver(kill).observe(document.documentElement, { childList:true, subtree:true });
+  }catch(e){}
+
+  // Insurance: 500ms sweep pehle 20 second, phir dheema
+  var fast = setInterval(kill, 500);
+  setTimeout(function(){ clearInterval(fast); setInterval(kill, 3000); }, 20000);
+})();
+</script>
+
 </body>
 </html>

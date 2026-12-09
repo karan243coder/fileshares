@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<title>Download Files — FileDrop</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{--bg:#f6f7fb; --card:#fff; --text:#0f172a; --muted:#64748b;
+    --primary:#4f46e5; --primary2:#7c3aed; --border:#e2e8f0;
+    --green:#16a34a; --red:#dc2626; --radius:18px}
+  body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+  a{color:var(--primary);text-decoration:none}
+  .wrap{max-width:900px;margin:0 auto;padding:0 20px}
+  header{background:#fff;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:-.5px}
+  .logo-mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--primary),var(--primary2));display:grid;place-items:center;color:#fff;font-size:18px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 30px rgba(15,23,42,.06);padding:26px;margin:28px 0}
+  h1{font-size:26px;letter-spacing:-.5px;margin-bottom:6px}
+  .muted{color:var(--muted);font-size:14px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;cursor:pointer;font-weight:700;border-radius:12px;padding:12px 20px;font-size:15px;text-decoration:none;transition:.15s;font-family:inherit}
+  .btn:hover{transform:translateY(-1px)}
+  .btn-primary{background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff}
+  .btn-green{background:var(--green);color:#fff}
+  .btn-secondary{background:#f1f5f9;color:var(--text);border:1px solid var(--border)}
+  .top-actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 22px}
+
+  /* FILE ITEM */
+  .file-item{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid var(--border);border-radius:14px;margin-bottom:12px;background:#fff;transition:.15s}
+  .file-item:hover{border-color:#c7d2fe;box-shadow:0 4px 14px rgba(79,70,229,.08)}
+  .thumb{width:64px;height:64px;border-radius:12px;display:grid;place-items:center;font-size:26px;flex-shrink:0;overflow:hidden;position:relative;cursor:pointer;border:1px solid var(--border)}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb .play{position:absolute;inset:0;display:grid;place-items:center;background:rgba(15,23,42,.45);color:#fff;font-size:20px}
+  .file-meta{flex:1;min-width:0}
+  .file-name{font-weight:700;font-size:15px;word-break:break-word}
+  .file-size{color:var(--muted);font-size:13px;margin-top:2px}
+  .file-actions{display:flex;gap:8px;flex-shrink:0}
+  .btn-sm{padding:9px 15px;font-size:14px;border-radius:10px}
+
+  /* LIGHTBOX */
+  .lb{position:fixed;inset:0;background:rgba(3,5,15,.97);z-index:1000;display:none;flex-direction:column}
+  .lb.open{display:flex}
+  .lb-bar{display:flex;align-items:center;gap:12px;padding:14px 18px;color:#fff;flex-shrink:0}
+  .lb-title{font-weight:700;font-size:15px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lb-open{background:rgba(255,255,255,.14);color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;font-size:14px;text-decoration:none;flex-shrink:0;white-space:nowrap}
+  .lb-open:hover{background:rgba(255,255,255,.26)}
+  .lb-close{background:rgba(255,255,255,.14);border:0;color:#fff;width:40px;height:40px;border-radius:10px;font-size:20px;cursor:pointer;flex-shrink:0;font-family:inherit}
+  .lb-close:hover{background:rgba(255,255,255,.26)}
+  .lb-dl{background:var(--green);color:#fff;border:0;padding:10px 18px;border-radius:10px;font-weight:700;font-size:14px;text-decoration:none;flex-shrink:0}
+  .lb-body{flex:1;display:grid;place-items:center;padding:0 18px 18px;overflow:auto;min-height:0}
+  .lb-body img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .lb-body video{max-width:100%;max-height:100%;border-radius:10px}
+  .lb-body audio{width:100%;max-width:520px}
+  .lb-body iframe{width:100%;height:100%;border:0;border-radius:10px;background:#fff}
+  .lb-body pre{background:#0f172a;color:#e2e8f0;padding:20px;border-radius:12px;font-size:13px;line-height:1.6;max-width:100%;max-height:100%;overflow:auto;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .lb-nofile{color:#cbd5e1;text-align:center;padding:40px;font-size:15px}
+  .lb-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.14);border:0;color:#fff;width:46px;height:46px;border-radius:50%;font-size:22px;cursor:pointer;font-family:inherit}
+  .lb-nav:hover{background:rgba(255,255,255,.28)}
+  .lb-prev{left:14px} .lb-next{right:14px}
+
+  .spinner{width:36px;height:36px;border:4px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;margin:20px auto}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .error-box{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:22px;border-radius:14px;text-align:center}
+  .note{background:#eef2ff;border:1px solid #c7d2fe;color:#3730a3;padding:12px 16px;border-radius:12px;font-size:13px;margin-top:16px}
+  footer{text-align:center;color:var(--muted);font-size:14px;padding:24px 0}
+  /* ============ MOBILE / APP-LIKE (WhatsApp feel) ============ */
+  /* sticky bottom action bar (mobile only) */
+  .bottom-bar{display:none}
+  @media(max-width:600px){
+    .bottom-bar{
+      display:flex;position:fixed;left:0;right:0;bottom:0;z-index:80;
+      gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+      background:rgba(255,255,255,.97);backdrop-filter:blur(12px);
+      border-top:1px solid var(--border);box-shadow:0 -4px 20px rgba(15,23,42,.08);
+    }
+    .bottom-bar .btn{flex:1;padding:14px;font-size:15px;font-weight:800}
+    .bottom-bar #copyBottom{flex:0 0 56px;font-size:18px;padding:14px 0}
+    body{padding-bottom:82px}
+    .top-actions #downloadAllBtn{display:none}  /* duplicate hata do, bottom bar me hai */
+    .top-actions{flex-direction:column}
+    .top-actions .btn{width:100%}
+    .nav{height:54px}
+    .logo{font-size:19px}
+    .wrap{padding:0 12px}
+    .nav{height:56px}
+    .logo{font-size:19px}
+    .logo-mark{width:32px;height:32px;border-radius:9px;font-size:16px}
+    .card{padding:14px;margin:12px 0;border-radius:16px;box-shadow:0 2px 10px rgba(15,23,42,.05)}
+    h1{font-size:20px}
+    .muted{font-size:13px}
+
+    /* top buttons: full width stack */
+    .top-actions{flex-direction:column;gap:8px;margin:14px 0 18px}
+    .top-actions .btn{width:100%;padding:14px;font-size:15px}
+
+    /* file rows -> WhatsApp attachment cards */
+    .file-item{flex-wrap:wrap;gap:10px;padding:10px;border-radius:12px;margin-bottom:8px}
+    .thumb{width:52px;height:52px;font-size:22px;border-radius:10px}
+    .file-meta{flex:1 1 calc(100% - 64px);order:2;min-width:0}
+    .file-name{font-size:14px;line-height:1.3}
+    .file-size{font-size:12px}
+    .file-actions{order:3;width:100%;gap:8px}
+    .file-actions .btn{flex:1;padding:12px;font-size:14px}
+
+    .note{font-size:11.5px;padding:9px 11px;border-radius:10px;line-height:1.45}
+    footer{font-size:12px;padding:18px 0 24px}
+
+    /* lightbox full screen app-like */
+    .lb-bar{padding:10px 12px;gap:8px}
+    .lb-title{font-size:13px}
+    .lb-close{width:36px;height:36px;font-size:18px}
+    .lb-dl{padding:9px 14px;font-size:13px}
+    .lb-open{padding:9px 12px;font-size:12px}
+    .lb-body{padding:0 8px 8px}
+    .lb-nav{display:none}
+    .lb-body pre{font-size:12px;padding:14px;border-radius:10px}
+  }
+
+  /* very small phones */
+  @media(max-width:360px){
+    h1{font-size:18px}
+    .logo{font-size:17px}
+    .file-actions{flex-direction:column}
+  }
+
+  @media(hover:none){
+    .btn:hover{transform:none}
+    .file-item:hover{box-shadow:none;border-color:var(--border)}
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap nav"><div class="logo"><div class="logo-mark">⇪</div> FileDrop</div><a href="/" style="font-weight:700;color:var(--primary)">Send a File →</a></div></header>
+<main class="wrap">
+  <div class="card" id="mainCard">
+    <div id="loading"><div class="spinner"></div><p class="muted" style="text-align:center">Loading files…</p></div>
+
+    <div id="content" style="display:none">
+      <h1>📥 Files shared with you</h1>
+      <p class="muted" id="metaText"></p>
+      <div class="top-actions">
+        <a class="btn btn-green" id="downloadAllBtn" href="#">⬇ Download All (ZIP)</a>
+        <button class="btn btn-secondary" id="copyBtn">🔗 Copy Link</button>
+      </div>
+      <div id="fileList"></div>
+      <div class="note">
+        👁️ <strong>Click any file to preview</strong> before downloading — photos, PDFs, videos and text all open right here. Files are always saved in 100% original quality.
+      </div>
+    </div>
+
+    <div id="errorBox" style="display:none">
+      <div class="error-box">
+        <h2>Link not found or expired</h2>
+        <p style="margin:8px 0 16px">This link may have expired or the files were deleted.</p>
+        <a class="btn btn-primary" href="/">Send a New File</a>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>FileDrop — Original quality file sharing. No signup.</footer>
+
+<!-- PREVIEW LIGHTBOX -->
+<div class="lb" id="lb">
+  <div class="lb-bar">
+    <div class="lb-title" id="lbTitle"></div>
+    <a class="lb-open" id="lbOpen" href="#" target="_blank" rel="noopener" style="display:none">↗ Open in new tab</a>
+    <a class="lb-dl" id="lbDl" href="#" download>⬇ Download</a>
+    <button class="lb-close" id="lbClose">✕</button>
+  </div>
+  <div class="lb-body" id="lbBody"></div>
+  <button class="lb-nav lb-prev" id="lbPrev">‹</button>
+  <button class="lb-nav lb-next" id="lbNext">›</button>
+</div>
+
+<!-- MOBILE STICKY ACTION BAR (app jaisa) -->
+<div class="bottom-bar" id="bottomBar">
+  <a class="btn btn-green" id="downloadAllBottom" href="#">⬇ Download All</a>
+  <button class="btn btn-secondary" id="copyBottom" type="button" style="flex:0 0 auto">🔗</button>
+</div>
+
+<script src="/config.js"></script>
+<script>
+const API_BASE = window.API_BASE || "https://file-7fkw.onrender.com";
+const code = location.pathname.split('/').filter(Boolean).pop();
+let FILES = [];
+let current = 0;
+
+function formatSize(b){
+  if(!b||b===0) return '0 KB';
+  const k=1024, s=['Bytes','KB','MB','GB','TB'];
+  const i=Math.floor(Math.log(b)/Math.log(k));
+  return parseFloat((b/Math.pow(k,i)).toFixed(2))+' '+s[i];
+}
+function extOf(n){ return (n.split('.').pop()||'').toLowerCase(); }
+function kindOf(name){
+  const e = extOf(name);
+  if(['jpg','jpeg','png','gif','webp','bmp','svg','avif','heic','heif'].includes(e)) return 'image';
+  if(e==='pdf') return 'pdf';
+  if(['mp4','webm','mov','mkv','ogv','m4v'].includes(e)) return 'video';
+  if(['mp3','wav','ogg','m4a','aac','flac','opus'].includes(e)) return 'audio';
+  if(['txt','md','csv','json','xml','log','js','css','html','py','java','c','cpp','ts','yml','yaml','ini','srt'].includes(e)) return 'text';
+  return 'other';
+}
+function iconFor(name){
+  const k = kindOf(name);
+  if(k==='image') return ['🖼️','#fef3c7'];
+  if(k==='pdf') return ['📄','#fee2e2'];
+  if(k==='video') return ['🎬','#e0e7ff'];
+  if(k==='audio') return ['🎵','#fce7f3'];
+  if(k==='text') return ['📝','#e0f2fe'];
+  const e=extOf(name);
+  if(['zip','rar','7z','tar','gz'].includes(e)) return ['🗜️','#dcfce7'];
+  if(['doc','docx','odt','rtf'].includes(e)) return ['📃','#dbeafe'];
+  if(['xls','xlsx','ods','csv'].includes(e)) return ['📊','#dcfce7'];
+  if(['ppt','pptx','odp'].includes(e)) return ['📽️','#ffedd5'];
+  if(['apk','exe','msi','dmg'].includes(e)) return ['⚙️','#e2e8f0'];
+  return ['📁','#f1f5f9'];
+}
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function previewUrl(f){ return API_BASE + '/api/preview/' + encodeURIComponent(code) + '/' + f.index; }
+
+/* ---------- LIGHTBOX ---------- */
+function openPreview(i){
+  current = i;
+  const f = FILES[i];
+  if(!f) return;
+  const k = kindOf(f.name);
+  const box = document.getElementById('lbBody');
+  const titleEl = document.getElementById('lbTitle');
+  const dl = document.getElementById('lbDl');
+
+  titleEl.textContent = f.name + '  •  ' + formatSize(f.size);
+  dl.href = f.download_url;
+  dl.setAttribute('download', f.name);
+  const openEl = document.getElementById('lbOpen');
+  openEl.href = previewUrl(f);
+  openEl.style.display = (k === 'pdf' || k === 'other') ? 'inline-flex' : 'none';
+  box.innerHTML = '<div class="lb-nofile">Loading preview…</div>';
+
+  const url = previewUrl(f);
+
+  if(k === 'image'){
+    const img = new Image();
+    img.onload = () => { box.innerHTML=''; box.appendChild(img); };
+    img.onerror = () => {
+      // preview endpoint na ho to download url se try karo
+      if(!img.dataset.tried){
+        img.dataset.tried = '1';
+        img.src = f.download_url;
+      } else {
+        box.innerHTML = '<div class="lb-nofile">Preview not available for this file.<br>Use the Download button above.</div>';
+      }
+    };
+    img.src = url;
+    img.alt = f.name;
+  } else if(k === 'video'){
+    box.innerHTML = `<video src="${url}" controls autoplay playsinline></video>`;
+  } else if(k === 'audio'){
+    box.innerHTML = `<audio src="${url}" controls autoplay></audio>`;
+  } else if(k === 'pdf'){
+    box.innerHTML = `<div style="display:flex;flex-direction:column;width:100%;height:100%;gap:8px;align-items:flex-start">
+        <iframe src="${url}" title="PDF preview" style="flex:1;min-height:0"></iframe>
+        <p style="color:#94a3b8;font-size:13px">PDF not showing? Use <strong style="color:#fff">Open in new tab</strong> above.</p>
+      </div>`;
+  } else if(k === 'text'){
+    box.innerHTML = '<pre>Loading…</pre>';
+    fetch(url).catch(()=>fetch(f.download_url)).then(r=>{
+      if(!r.ok) throw 0;
+      return r.text();
+    }).then(t=>{
+      const pre = document.createElement('pre');
+      pre.textContent = t.slice(0, 200000);
+      box.innerHTML=''; box.appendChild(pre);
+    }).catch(()=>{
+      box.innerHTML = '<div class="lb-nofile">Text preview failed.<br>Use the Download button above.</div>';
+    });
+  } else {
+    const [ic] = iconFor(f.name);
+    box.innerHTML = `<div class="lb-nofile"><div style="font-size:64px;margin-bottom:14px">${ic}</div>
+      No preview for this file type.<br><strong style="color:#fff">${esc(f.name)}</strong><br><br>
+      Use the Download button above (top right).</div>`;
+  }
+
+  document.getElementById('lb').classList.add('open');
+  const bb = document.getElementById('bottomBar'); if(bb) bb.style.display='none';
+  document.body.style.overflow = 'hidden';
+  document.getElementById('lbPrev').style.display = FILES.length > 1 ? 'block' : 'none';
+  document.getElementById('lbNext').style.display = FILES.length > 1 ? 'block' : 'none';
+}
+function closePreview(){
+  document.getElementById('lb').classList.remove('open');
+  const bb2 = document.getElementById('bottomBar'); if(bb2) bb2.style.display='';
+  document.getElementById('lbBody').innerHTML = '';
+  document.body.style.overflow = '';
+}
+function stepPreview(d){
+  if(FILES.length < 2) return;
+  let n = current + d;
+  if(n < 0) n = FILES.length - 1;
+  if(n >= FILES.length) n = 0;
+  openPreview(n);
+}
+
+/* ---------- THUMBNAIL FALLBACK ---------- */
+// Agar preview endpoint na mile (purana backend), to broken image ki jagah icon dikhao
+function thumbFallback(img, icon, bg){
+  // Step 1: agar /api/preview nahi mila (purana backend), to /api/download try karo
+  if(!img.dataset.tried && img.dataset.alt){
+    img.dataset.tried = '1';
+    img.src = img.dataset.alt;
+    return;
+  }
+  // Step 2: wo bhi fail -> icon dikhao
+  const parent = img.parentNode;
+  if(!parent) return;
+  parent.style.background = bg;
+  parent.innerHTML = '<span>' + icon + '</span>';
+}
+
+/* ---------- LOAD LIST ---------- */
+async function load(){
+  try{
+    const res = await fetch(API_BASE + '/api/info/' + encodeURIComponent(code));
+    if(!res.ok) throw new Error('not found');
+    const data = await res.json();
+    FILES = data.files;
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+
+    const exp = new Date(data.expires_at);
+    document.getElementById('metaText').textContent =
+      data.files.length + ' file' + (data.files.length>1?'s':'') + ' • Total ' + formatSize(data.total_size) + ' • Link expires ' + exp.toLocaleString();
+    document.getElementById('downloadAllBtn').href = data.download_all_url;
+    const dAB = document.getElementById('downloadAllBottom');
+    if(dAB) dAB.href = data.download_all_url;
+
+    const list = document.getElementById('fileList');
+    list.innerHTML = '';
+
+    data.files.forEach((f, i) => {
+      const [ic, bg] = iconFor(f.name);
+      const k = kindOf(f.name);
+      const row = document.createElement('div');
+      row.className = 'file-item';
+
+      let thumbInner = `<span>${ic}</span>`;
+      if(k === 'image'){
+        // onerror fallback: agar preview endpoint na mile to icon dikhao, broken image nahi
+        thumbInner = `<img src="${previewUrl(f)}" data-alt="${f.download_url}" alt="${esc(f.name)}" loading="lazy"
+            onerror="thumbFallback(this,'${ic}','${bg}')">`;
+      } else if(k === 'video'){
+        thumbInner = `<span>${ic}</span><div class="play">▶</div>`;
+      }
+
+      const canPreview = k !== 'other';
+      row.innerHTML = `
+        <div class="thumb" style="background:${k==='image'?'#f8fafc':bg}" data-i="${i}" title="${canPreview?'Click to preview':esc(f.name)}">${thumbInner}</div>
+        <div class="file-meta">
+          <div class="file-name">${esc(f.name)}</div>
+          <div class="file-size">${formatSize(f.size)}${canPreview?' • <span style="color:var(--primary);font-weight:600">preview available</span>':''}</div>
+        </div>
+        <div class="file-actions">
+          ${canPreview ? `<button class="btn btn-secondary btn-sm" data-p="${i}">👁️ Preview</button>` : ''}
+          <a class="btn btn-primary btn-sm" href="${f.download_url}" download="${esc(f.name)}">⬇ Download</a>
+        </div>`;
+      list.appendChild(row);
+    });
+
+    list.querySelectorAll('[data-p]').forEach(el=>{
+      el.addEventListener('click', () => openPreview(+el.dataset.p));
+    });
+    list.querySelectorAll('.thumb[data-i]').forEach(el=>{
+      el.addEventListener('click', () => openPreview(+el.dataset.i));
+    });
+
+    const copyBottomBtn = document.getElementById('copyBottom');
+    if(copyBottomBtn){
+      copyBottomBtn.addEventListener('click', async () => {
+        try{ await navigator.clipboard.writeText(location.href); }
+        catch(e){ prompt('Copy this link:', location.href); }
+        copyBottomBtn.textContent = '✅';
+        setTimeout(()=>copyBottomBtn.textContent = '🔗', 1500);
+      });
+    }
+
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      try{ await navigator.clipboard.writeText(location.href); }
+      catch{ prompt('Copy this link:', location.href); }
+      const b = document.getElementById('copyBtn');
+      const old = b.innerHTML;
+      b.innerHTML = '✅ Copied!';
+      setTimeout(()=>b.innerHTML = old, 1600);
+    });
+
+  } catch(e){
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('errorBox').style.display = 'block';
+  }
+}
+
+document.getElementById('lbClose').addEventListener('click', closePreview);
+document.getElementById('lbPrev').addEventListener('click', ()=>stepPreview(-1));
+document.getElementById('lbNext').addEventListener('click', ()=>stepPreview(1));
+document.getElementById('lb').addEventListener('click', e => {
+  if(e.target.id === 'lb') closePreview();
+});
+document.addEventListener('keydown', e => {
+  if(!document.getElementById('lb').classList.contains('open')) return;
+  if(e.key === 'Escape') closePreview();
+  if(e.key === 'ArrowLeft') stepPreview(-1);
+  if(e.key === 'ArrowRight') stepPreview(1);
+});
+
+load();
+</script>
+</body>
+</html>
